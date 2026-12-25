@@ -4,6 +4,8 @@
 
 本版用于课堂试讲。可以从离心泵实验开始，演示一次操作纠错、数据采集、独立计算与反馈，再试直管和球阀。
 
+[双人开发与提交说明](CONTRIBUTING.md)　·　[项目仓库](https://github.com/Dynshine/FlowLab)　·　[启动后配置模型](http://127.0.0.1:8731/#ai-settings)
+
 ## 选择入口
 
 | 目的 | 打开方式 | 保存位置 |
@@ -25,7 +27,7 @@
 
 ## 启动课堂版
 
-Windows 启动脚本适用于标准 64 位 CPython 3.11 至 3.14。请解压到可写目录，不要在压缩包预览中运行。脚本在本项目创建 `.venv`，从附带的 `wheels` 离线安装依赖，正常情况下无需管理员权限或 Node.js。测试环境为 Windows x64、Python 3.14 和 Edge。若没有 Python，可直接使用单机入口。
+Windows 启动脚本适用于标准 64 位 CPython 3.11 至 3.14。请解压到可写目录，不要在压缩包预览中运行。脚本在本项目创建 `.venv`，课堂安装包从附带的 `wheels` 离线安装依赖。GitHub 仓库不提交这些二进制依赖，首次启动自动联网安装。正常运行不需要 Node.js。测试环境为 Windows x64、Python 3.14 和 Edge。若没有 Python，可直接使用单机入口。
 
 - 双击 `Start-FlowLab.cmd`，保留终端窗口。默认仅监听 `http://127.0.0.1:8731/`。结束时在终端按 Ctrl+C。端口占用时修改 `FLOWLAB_PORT`，使用实际端口访问。
 - 首次启动在 `classroom-data/access.txt` 中生成两种独立凭据。`teacher=` 后面是教师管理码，`class=` 后面是学生邀请码。只向学生提供后者。每次启动沿用原凭据。请勿把启动后含有凭据和数据的目录分发给学生。
@@ -36,7 +38,18 @@ Windows 启动脚本适用于标准 64 位 CPython 3.11 至 3.14。请解压到�
 
 ### 可选的模型助教
 
-默认使用本地状态规则和课程公式，支持下一步指导、灌泵与排气、单位换算、检查第 N 组、画图和报告自查。没有配置模型时不上传聊天内容。要启用语义问答，在课堂服务进程的环境中设置以下变量并重新启动。
+默认使用本地状态规则和课程公式，支持下一步指导、灌泵与排气、单位换算、检查第 N 组、画图和报告自查。没有配置模型时不上传聊天内容。登录教师端，点击右上方「AI 模型配置」。也可以在课堂服务启动后打开 [模型配置页](http://127.0.0.1:8731/#ai-settings)。
+
+1. 选择 DeepSeek、通义千问、OpenAI、本机 Ollama，或自定义兼容服务。按账号实际开通的接口填写 Base URL 或完整 Chat Completions 地址。仅填域名时默认补全 `/v1/chat/completions`，DeepSeek 官方域名使用 `/chat/completions`。自定义前缀按服务商文档填写，非本机服务使用 HTTPS。
+2. 填写 API Key。无鉴权的本机服务可以留空。修改地址会取消沿用旧密钥。点击「获取模型」或手动输入模型 ID。部分中转平台不提供模型列表，可直接手填。
+3. 可编辑教学提示词，点击「测试连接」。这会向目标服务发送一条不含课堂数据的短消息，可能计费。测试不会写入配置。点击「保存并启用」后立即生效。
+4. 学生在实验台点击「本地规则」，阅读说明后选择启用。修改配置后需要重新选择模型模式。暂停服务保留密钥，清除配置会关闭服务并从当前保存的设置中移除密钥。
+
+网页设置保存在课堂服务的 `classroom-data/ai-settings.json`。Windows 使用当前用户的 DPAPI 保护密钥，其他系统由服务账户在私有文件中保存明文密钥。服务器不会将已保存的密钥返回给设置页面。请勿把数据目录或环境变量文件上传到 GitHub。切换 Windows 账户或迁移主机后可能需要重新输入密钥。
+
+预设参考 [DeepSeek 对话 API](https://api-docs.deepseek.com/zh-cn/)、[阿里云百炼兼容接口](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)、[OpenAI Chat Completions](https://platform.openai.com/docs/api-reference/chat/create) 和 [Ollama 兼容接口](https://docs.ollama.com/api/openai-compatibility)。
+
+管理员也可继续通过以下环境变量配置。未保存过网页配置时读取环境变量。更换环境变量需要重新启动服务。
 
 | 变量 | 内容 |
 | --- | --- |
@@ -74,6 +87,7 @@ npm run dev
 npm run build
 node node_modules/tsx/dist/cli.mjs tests/physics.ts
 python tests/service.py
+python tests/models.py
 ```
 
 开发服务器会将 `/api` 请求转发至本机 8731 端口。完整界面测试 `tests/browser.py` 另需 Playwright、openpyxl 和 Microsoft Edge，使用临时数据库与测试身份，独立于实际课堂。发布时请保留 `THIRD_PARTY.txt` 中的前端依赖许可。后端离线包附带各依赖的许可文件。
@@ -93,6 +107,6 @@ python tests/service.py
 
 ## 增加后续实验
 
-`src/experiments.ts` 定义实验参数、模型、测量和判定；`src/rig.ts`、`src/Rig.vue` 负责三维装置和交互。`src/lab.ts` 负责操作流程与草稿状态，`src/tutor.ts` 组织助教提示。`src/export.ts`、`src/Plot.vue` 负责表格和图表。`server/main.py` 管理身份、报告、模型代理与服务端复算。
+`src/experiments.ts` 定义实验参数、模型、测量和判定；`src/rig.ts`、`src/Rig.vue` 负责三维装置和交互。`src/lab.ts` 负责操作流程与草稿状态，`src/tutor.ts` 组织助教提示。`src/export.ts`、`src/Plot.vue` 负责表格和图表。`server/main.py` 管理身份、报告与服务端复算，`server/model_config.py` 和 `src/ModelSettings.vue` 管理模型代理与教师设置。
 
 新增实验时可以复用账户、测量表、报告和批阅功能。当前三个实验共享循环水装置及三列计算模板。新实验如需不同工艺流程、计算列或视图，还需扩展相应的前后端逻辑并补充测试。

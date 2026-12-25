@@ -6,7 +6,7 @@ import os,sys,tempfile,math
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 with tempfile.TemporaryDirectory() as tmp:
-    os.environ.update(FLOWLAB_DATA=tmp,FLOWLAB_CLASS='sample',FLOWLAB_TEACHER='owner01',FLOWLAB_CHAT_URL='http://test.invalid/',FLOWLAB_MODEL='mock')
+    os.environ.update(FLOWLAB_DATA=tmp,FLOWLAB_CLASS='sample',FLOWLAB_TEACHER='owner01',FLOWLAB_CHAT_URL='https://test.invalid/',FLOWLAB_MODEL='mock')
     from server.main import app
     def client():
         return TestClient(app,headers={'X-FlowLab':'client'})
@@ -48,8 +48,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(t.get('/api/reports').json()['reports'])==3
     stub=MagicMock()
     stub.json.return_value={'choices':[{'message':{'content':'请检查压差。'}}]}
-    with patch('server.main.httpx.post',return_value=stub) as mock:
-        assert p.post('/api/tutor',json={'q':'压差怎么计算','facts':{},'rule':'请复核'}).json()['answer']=='请检查压差。'
+    with patch('server.model_config.httpx.post',return_value=stub) as mock:
+        assert p.post('/api/tutor',json={'aiVersion':'environment','q':'压差怎么计算','facts':{},'rule':'请复核'}).json()['answer']=='请检查压差。'
         mock.assert_called_once()
     assert p.post('/api/logout').status_code==200 and p.get('/api/reports').status_code==401
     print('Classroom and mock model tests passed.')
+

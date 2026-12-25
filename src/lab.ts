@@ -161,8 +161,11 @@ export async function ask(txt=chat.value){
  let answer=reply,mode='本地规则'
  if(connected.value&&model.value&&session.value.ai){
   nowBusy.value=true
-  try{const r=await call('tutor',{q,facts:modelFacts(id,v),rule:reply});answer=r.answer;mode='模型回答'}
-  catch{mode='模型暂不可用，已用本地规则'}
+  try{const r=await call('tutor',{q,facts:modelFacts(id,v),rule:reply,aiVersion:session.value.aiVersion});answer=r.answer;mode='模型回答'}
+  catch(e:any){
+    mode='模型暂不可用，已用本地规则'
+    if([409,503,401].includes(e.status)){model.value=false;mode='模型配置或登录状态已变化，已切换到本地规则。点击助教模式重新选择。'}
+  }
   finally{nowBusy.value=false}
  }
  v.turns.push({ask:q,answer,mode});if(v.turns.length>12)v.turns.shift()
@@ -172,6 +175,19 @@ export const login=ref({role:'student',name:'',pin:'',code:''}),loginError=ref('
 export async function loadReports(){
  try{submissions.value=(await call('reports')).reports}
  catch(e:any){toast(e.message)}
+}
+export async function openMode(){
+ if(session.value.role!=='guest'){
+  try{
+   const info=await call<Session>('me')
+   if(info.role!==session.value.role||info.name!==session.value.name){
+    model.value=false;toast('登录状态已更改，请刷新课堂页面。');return
+   }
+   if(info.aiVersion!==session.value.aiVersion)model.value=false
+   session.value=info
+  }catch{model.value=false;toast('课堂服务不可用，请检查服务。');return}
+ }
+ modal.value='model'
 }
 export async function connect(){
  if(!apiAvailable)return
@@ -191,6 +207,7 @@ export async function signIn(){
   persist();session.value=user;restore();model.value=false;labId.value=0;chat.value='';snapshot.value=null
   login.value={role:'student',name:'',pin:'',code:''}
   navigate(user.role==='teacher'?'teacher':'bench')
+  if(user.role==='teacher'&&location.hash==='#ai-settings'){history.replaceState(null,'',location.pathname+location.search);modal.value='settings'}
   await loadReports()
  }catch(e:any){loginError.value=e.message}
  finally{working.value=false}

@@ -3,4 +3,5 @@
 !dist/index.html
 !server
 !server/main.py
+!server/model_config.py
 !requirements.txt

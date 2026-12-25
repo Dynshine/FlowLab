@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,onUnmounted} from 'vue'
 import {Waves,LayoutGrid,FlaskConical,FileText,Table2,ChevronDown,BookOpen,BookOpenCheck,UserRound,ChevronRight,RotateCcw,Activity,Wind,Gauge,Zap,Check,Plus,ArrowRight,ArrowUp,ClipboardList,Timer,GraduationCap,Power,Play,Settings2,FileSpreadsheet,X,Info,ArrowLeft,History,ChartSpline,Copy,Printer,CloudUpload,LogOut,RefreshCw,Beaker,Sparkles,SlidersHorizontal,Database,MousePointer2,CheckCheck,CircleHelp,ArrowDownToLine,FileCheck2,ChevronLeft,Scale,ArrowUpRight } from 'lucide-vue-next'
+import {Github} from 'lucide-vue-next'
 import Rig from './Rig.vue'
 import Plot from './Plot.vue'
+import ModelSettings from './ModelSettings.vue'
+import {openMode} from './lab'
 import {water,common,actions,catalog,sectionNames,phases,verify,worked,read,checkReport,tips,trialLabel,requirement,type Trial} from './experiments'
 import {saveExcel} from './export'
 import {labId,runs,page,modal,section,lab,s,preview,notice,nowBusy,model,session,connected,settling,chat,chatList,activeRow,bulk,pasteError,saved,submissions,snapshot,measuring,checkIndex,total,progress,values,active,rigState,assistantText,modeText,toast,navigate,switchLab,clearLab,setOpening,pipe,step,clickPart,recorded,collect,editAnswer,check,checkAll,paste,reveal,ask,login,loginError,working,grade,remark,loadReports,connect,signIn,signOut,submit,openReport,review} from './lab'
@@ -15,7 +18,7 @@ const questions=computed(()=>page.value==='report'?['报告还缺什么？','误
 const checkCount=computed(()=>s.value.trials.filter(t=>t.checked&&!verify(labId.value,t).some(Boolean)).length)
 const fields=['说明本次测量目的，概述装置和操作。','选一组读数，写出公式、代入过程和单位。','结合至少两个具体测点解释趋势。','分析读数精度、采样和模型假设的影响。']
 const recordPage=computed(()=>['data','report'].includes(page.value))
-const titles:Record<string,string>={guide:'实验指南',history:'操作记录',reset:'重新开始本实验？',valve:'调节流量',readings:'查看仪表示值',worked:'代入过程',paste:'粘贴 Excel 结果',profile:'课堂与账户',submit:'提交实验报告',snapshot:'已提交的报告',model:'启用模型助教',clear:'清空当前浏览器记录？',switch:'切换实验',quiz:'课前自测'}
+const titles:Record<string,string>={settings:'AI 模型配置',guide:'实验指南',history:'操作记录',reset:'重新开始本实验？',valve:'调节流量',readings:'查看仪表示值',worked:'代入过程',paste:'粘贴 Excel 结果',profile:'课堂与账户',submit:'提交实验报告',snapshot:'已提交的报告',model:'启用模型助教',clear:'清空当前浏览器记录？',switch:'切换实验',quiz:'课前自测'}
 const chooser=ref(false),reportCheck=ref(false),filter=ref(-1),student=ref('')
 const reportRows=computed(()=>submissions.value.filter(x=>(filter.value<0||x.lab===filter.value)&&x.name.includes(student.value.trim())))
 const graded=computed(()=>submissions.value.filter(t=>t.score!==null).length)
@@ -26,8 +29,14 @@ function close(){modal.value='';chooser.value=false}
 function keys(e:KeyboardEvent){if(e.key==='Escape')close()}
 function print(){window.print()}
 function viewProfile(){loginError.value='';modal.value='profile';if(session.value.role!=='guest')loadReports()}
-onMounted(()=>{connect();window.addEventListener('keydown',keys)})
-onUnmounted(()=>window.removeEventListener('keydown',keys))
+function settingsLink(){
+ if(location.hash!=='#ai-settings'||!connected.value)return
+ if(session.value.role==='teacher'){navigate('teacher');modal.value='settings';history.replaceState(null,'',location.pathname+location.search)}
+ else if(session.value.role==='guest'){login.value.role='teacher';viewProfile()}
+ else toast('请使用教师身份登录后配置模型。')
+}
+onMounted(()=>{connect().then(settingsLink);window.addEventListener('hashchange',settingsLink);window.addEventListener('keydown',keys)})
+onUnmounted(()=>{window.removeEventListener('hashchange',settingsLink);window.removeEventListener('keydown',keys)})
 </script>
 <template>
 <header class="topbar">
@@ -54,7 +63,7 @@ onUnmounted(()=>window.removeEventListener('keydown',keys))
  <div class="card pad info-line"><Info/>读数来自教学仿真。实验指南中列出了参数来源与模型假设，记录仅用于学习。</div>
 </main>
 <main class="shell" v-else-if="page==='teacher'">
- <div class="pagehead"><div><h1>课堂报告</h1><div class="sub">课堂邀请码　<b>{{session.code}}</b>　·　仅提供给本班学生</div></div><button @click="loadReports"><RefreshCw/>刷新</button></div>
+ <div class="pagehead"><div><h1>课堂报告</h1><div class="sub">课堂邀请码　<b>{{session.code}}</b>　·　仅提供给本班学生</div></div><div class="row"><a class="repo-link" href="https://github.com/Dynshine/FlowLab" target="_blank" rel="noopener noreferrer"><Github/>GitHub 项目</a><button @click="loadReports"><RefreshCw/>刷新</button><button class="primary" @click="modal='settings'"><Settings2/>AI 模型配置</button></div></div>
  <div class="stats"><article class="card" v-for="(a,i) in [new Set(submissions.map(r=>r.name)).size,submissions.length,submissions.length-graded,graded]"><span>{{['已提交学生','提交次数','待批阅','已批阅'][i]}}</span><b>{{a}}</b></article></div>
  <div class="card pad"><div class="between"><h2>提交记录</h2><div class="row"><input placeholder="按课堂昵称查找" v-model="student"/><select v-model="filter"><option :value="-1">全部实验</option><option v-for="(l,i) in catalog" :value="i">{{l.title}}</option></select></div></div>
  <div class="scroll" v-if="reportRows.length"><table><thead><tr><th>学生</th><th>实验</th><th>提交时间</th><th>复算通过 / 总组数</th><th>操作与计算提醒</th><th>成绩</th><th></th></tr></thead><tbody><tr v-for="r in reportRows"><td>{{r.name}}</td><td>{{catalog[r.lab].title}}</td><td>{{new Date(r.time).toLocaleString()}}</td><td>{{r.verified}} / {{r.total}}</td><td>{{r.errors}} 次</td><td>{{r.score??'待批阅'}}</td><td><button class="link" @click="openReport(r.id)">查看与批阅 <ChevronRight/></button></td></tr></tbody></table></div>
@@ -187,7 +196,7 @@ onUnmounted(()=>window.removeEventListener('keydown',keys))
     <div class="summary-line"><span>报告段落</span><strong>{{s.notes.filter(t=>t.trim()).length}} / 4</strong></div>
    </div>
    <div class="mentor">
-    <div class="between"><h2><span class="star"><Sparkles/></span>实验助教</h2><button class="mode plain" @click="modal='model'"><span class="dot good"></span>{{modeText}}<ChevronDown/></button></div>
+    <div class="between"><h2><span class="star"><Sparkles/></span>实验助教</h2><button class="mode plain" @click="openMode"><span class="dot good"></span>{{modeText}}<ChevronDown/></button></div>
     <div class="prompt" :class="{alert:s.error&&page==='bench'}"><b v-if="s.error&&page==='bench'">操作提醒</b>{{assistantText}}</div>
     <div class="chats" ref="chatList" v-if="s.turns.length||nowBusy">
      <div v-for="t in s.turns"><div class="request">{{t.ask}}</div><div class="reply"><small>{{t.mode}}</small>{{t.answer}}</div></div>
@@ -201,9 +210,10 @@ onUnmounted(()=>window.removeEventListener('keydown',keys))
  <footer><span>FlowLab　·　流体综合虚拟实验室</span><span>教学仿真　/　{{saved?'草稿保存在本机':'请及时导出'}}</span></footer>
 </main>
 <div class="overlay" v-if="modal" @click.self="close">
- <section class="dialog" role="dialog" aria-modal="true" :aria-label="titles[modal]" :class="{wide:modal==='snapshot'}">
+ <section class="dialog" role="dialog" aria-modal="true" :aria-label="titles[modal]" :class="{wide:modal==='snapshot',settingsDialog:modal==='settings'}">
   <div class="between dlghead"><h2>{{titles[modal]}}</h2><button class="plain" aria-label="关闭" @click="close"><X/></button></div>
   <div class="dlgbody">
+   <ModelSettings v-if="modal==='settings'&&session.role==='teacher'"/>
    <template v-if="modal==='switch'">
     <p class="small">切换会停止当前运行的模拟泵，已采集数据将保留。</p>
     <button v-for="(l,i) in catalog" class="switcher" :class="{chosen:i===labId}" @click="switchLab(i)"><b>0{{i+1}}</b>{{l.title}}<Check v-if="labId===i"/><ChevronRight v-else/></button>
@@ -252,6 +262,7 @@ onUnmounted(()=>window.removeEventListener('keydown',keys))
      <button class="primary" @click="model=!model;close()">{{model?'切回本地规则':'同意并启用模型'}}</button></div>
     <div v-else class="callout">模型助教需要登录已配置模型服务的课堂版。当前仍可提问、查看步骤提示和核对计算。</div>
    </template>
+   <button v-if="session.role==='teacher'&&modal==='model'" class="link" @click="modal='settings'"><Settings2/>AI 模型配置</button>
    <template v-if="modal==='profile'">
     <template v-if="connected&&session.role==='guest'">
      <div class="seg"><button v-for="(t,k) in ['学生','教师']" @click="login.role=k?'teacher':'student'" :class="{on:login.role===(k?'teacher':'student')}">{{t}}</button></div>
@@ -272,7 +283,7 @@ onUnmounted(()=>window.removeEventListener('keydown',keys))
     <template v-else>
      <div class="between"><h3>{{session.name}}</h3><button @click="signOut"><LogOut/>退出课堂</button></div>
      <p>已提交的报告保存在课堂服务中。草稿只在当前浏览器保存，公共电脑上请在退出前清空本机记录。</p>
-     <button v-if="session.role==='teacher'" class="primary" @click="navigate('teacher')">进入教师端</button>
+     <div class="row" v-if="session.role==='teacher'"><button class="primary" @click="navigate('teacher')">进入教师端</button><button @click="modal='settings'"><Settings2/>AI 模型配置</button></div>
      <template v-else><h3>我的提交</h3>
      <p v-if="!submissions.length" class="small">暂无提交。请在实验报告页面提交。</p>
      <button v-for="r in submissions" class="switcher" @click="openReport(r.id)">{{catalog[r.lab].short}} · {{new Date(r.time).toLocaleString()}}<span>{{r.score===null?'待批阅':r.score+' 分'}}</span></button></template>
