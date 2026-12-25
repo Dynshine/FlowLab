@@ -1,0 +1,6 @@
+*
+!dist
+!dist/index.html
+!server
+!server/main.py
+!requirements.txt
